@@ -119,6 +119,7 @@ for (const [name, viewport] of Object.entries({
   assert.equal(await page.textContent('#wn'), '1');
   await page.evaluate(() => (location.hash = 'book'));
   await page.waitForTimeout(1200);
+  assert.equal(await page.textContent('.cover'), "Asha's", 'the cover carries the name that was typed');
   await page.click('.cover');
   await page.waitForTimeout(1700);
   assert.equal(await page.textContent('#stage .hand'), 'my quiet year');

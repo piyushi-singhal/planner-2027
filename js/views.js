@@ -370,11 +370,14 @@ function spreads() {
     ],
   ];
 }
-const COVER =
-  '<div class="pg cover" data-a="flip" data-v="1" role="button" tabindex="0" aria-label="Open the vision book"></div>';
+/* the owner's name is written on the cover, so the same book works for everyone */
+const cover = () => {
+  const t = who() ? who() + "'s" : 'My';
+  return `<div class="pg cover" data-a="flip" data-v="1" role="button" tabindex="0" aria-label="Open the vision book"><span class="own" style="--k:${Math.min(1, 11 / t.length).toFixed(2)}">${esc(t)}</span></div>`;
+};
 const one = () => innerWidth < 760,
   page = (h, x = '') =>
-    h === null ? COVER : h === '' ? '<div class="pg none"></div>' : `<div class="pg ${x}">${h}</div>`;
+    h === null ? cover() : h === '' ? '<div class="pg none"></div>' : `<div class="pg ${x}">${h}</div>`;
 function vBook() {
   const s = spreads();
   sp = Math.min(sp, s.length - 1);
@@ -522,7 +525,7 @@ function vPeople() {
 <div><p class="dim" style="margin-bottom:12px">${M.length ? `${M.length} ${M.length === 1 ? 'moment' : 'moments'} kept.` : 'Empty for now. Tonight could be the first.'}</p>${memForm()}${M.length ? '<button data-a="pull" style="margin-top:10px">Pull one out</button>' : ''}${pulled ? `<p class="msg" style="font-size:19px">${esc(pulled.t)}<br><span class="dim sm">${esc(pulled.w)}, ${nice(pulled.d, long)}</span></p>` : ''}</div></div></section>
 <section class="p"><img class="peek" src="img/camera.webp" alt="" style="top:-62px;right:8px;width:92px"><div class="sec"><h2>Friends</h2><label class="row sm" for="lim">Meetups a week <input id="lim" type="number" min="0" max="14" value="${lim}" data-c="lim" style="width:70px"></label></div><p class="dim">${meets(today())} of ${lim} this week.</p>${F2.map((f) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px"><h3>${esc(f.n)}</h3><span class="dim sm">${f.last ? 'Last met ' + nice(f.last) : 'Not met yet this year'}</span></div><input id="nx-${f.id}" type="date" value="${esc(f.next || '')}" data-c="next" data-g="${f.id}" aria-label="Next plan with ${esc(f.n)}" style="width:150px"><button class="sm" data-a="met" data-v="${f.id}">Met today</button><button class="bare x" data-a="delf" data-v="${f.id}" aria-label="Remove ${esc(f.n)}">×</button></div>`).join('')}<form data-f="friend" class="row" style="margin-top:14px"><input id="nfr" name="t" placeholder="Friend or group name" aria-label="Friend or group" required maxlength="60" style="flex:1 1 160px"><button>Add</button></form></section></div>
 <div class="stack"><section class="p"><h2>Before you say yes</h2><div class="row" style="margin-top:12px"><label for="yes">They want to meet on</label><input id="yes" type="date" min="2027-01-01" value="${yes}" data-c="yes" style="width:160px"></div><p class="msg" id="verdict" style="font-size:18px">${esc(verdict(yes))}</p></section>
-<section class="p"><img class="peek" src="img/envelope.webp" alt=""><h2>Kind ways to say no</h2>${SIDE.map(([t, x], i) => `<div class="li"><div class="grow"><span class="dim sm">${t}</span><br>${esc(x.replace('{day}', pd))}</div><button class="sm" data-a="copy" data-v="${i}">Copy</button></div>`).join('')}</section>
+<section class="p"><img class="peek" src="img/envelope.webp?v=2" alt=""><h2>Kind ways to say no</h2>${SIDE.map(([t, x], i) => `<div class="li"><div class="grow"><span class="dim sm">${t}</span><br>${esc(x.replace('{day}', pd))}</div><button class="sm" data-a="copy" data-v="${i}">Copy</button></div>`).join('')}</section>
 <section class="p"><h2>Not in 2027</h2><p class="dim" style="margin:6px 0 10px">Things you are done giving time to.</p>${no.map((x, i) => `<div class="li"><span class="grow">${esc(x)}</span><button class="bare x" data-a="delno" data-v="${i}" aria-label="Remove">×</button></div>`).join('')}<form data-f="no" class="row"><input id="nno" name="t" placeholder="I'm saying no to…" aria-label="Saying no to" required maxlength="100" style="flex:1 1 160px"><button>Add</button></form></section></div></div>`;
 }
 let topic = null,
@@ -544,7 +547,7 @@ const wheel = () => {
             x = Math.cos(an) * q,
             y = Math.sin(an) * q,
             dn = tdoc(t.id).done;
-          return `<g class="cp" role="button" tabindex="0" data-a="topic" data-v="${t.id}" data-t="${esc(t.t)}" aria-label="${esc(t.t)}${dn ? ', explored' : ''}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><image href="img/${dn ? 'seal' : 'cap' + i}.webp" x="${x - 12}" y="${y - 12}" width="24" height="24"/></g>`;
+          return `<g class="cp" role="button" tabindex="0" data-a="topic" data-v="${t.id}" data-t="${esc(t.t)}" aria-label="${esc(t.t)}${dn ? ', explored' : ''}"><circle cx="${x}" cy="${y}" r="16" fill="transparent"/><image href="img/${dn ? 'seal.webp?v=2' : 'cap' + i + '.webp'}" x="${x - 12}" y="${y - 12}" width="24" height="24"/></g>`;
         })
         .join('')}`;
     },
@@ -1193,7 +1196,7 @@ const entry = (k) => {
   }</div>`;
 };
 const envH = (k, c = '') =>
-  `<div class="env ${c}"><i class="bk"></i><i class="pk"></i><i class="fr"></i><i class="fp"></i><img class="sl" src="img/seal.webp" alt=""><b>${nice(k, { weekday: 'long', day: 'numeric', month: 'long' })}</b></div>`;
+  `<div class="env ${c}"><i class="bk"></i><i class="pk"></i><i class="fr"></i><i class="fp"></i><img class="sl" src="img/seal.webp?v=2" alt=""><b>${nice(k, { weekday: 'long', day: 'numeric', month: 'long' })}</b></div>`;
 function jp(t) {
   const [a, b] = jp0(t);
   if (t !== 'today') return [a, b];
@@ -1213,7 +1216,7 @@ function rope() {
     .slice(-9)
     .map(
       (k, i) =>
-        `<button class="peg" style="--n:${i}" data-a="jopen" data-v="${k}" aria-current="${k === jd && jtab === 'today'}" aria-label="Letter from ${nice(k, long)}"><b>${nice(k)}</b>${day(k).sealed ? '<img src="img/seal.webp" alt="">' : ''}</button>`,
+        `<button class="peg" style="--n:${i}" data-a="jopen" data-v="${k}" aria-current="${k === jd && jtab === 'today'}" aria-label="Letter from ${nice(k, long)}"><b>${nice(k)}</b>${day(k).sealed ? '<img src="img/seal.webp?v=2" alt="">' : ''}</button>`,
     )
     .join('');
 }
@@ -1453,7 +1456,9 @@ const NM = {
   },
   AL = { leaf: 'sprig', glove: 'gloves', book: 'openbook' },
   stk = (k) =>
-    NM[k] ? [NM[k], `<img src="img/st/${AL[k] || k}.webp" alt="" draggable="false">`] : STK[k] || ['', ''];
+    NM[k]
+      ? [NM[k], `<img src="img/st/${AL[k] || k}.webp?v=2" alt="" draggable="false">`]
+      : STK[k] || ['', ''];
 function addSt(o) {
   const id = 's' + uid(),
     l = stGet(),

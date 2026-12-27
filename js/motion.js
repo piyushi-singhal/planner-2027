@@ -227,7 +227,7 @@ function pageWheel() {
     },
   ).join(
     '',
-  )}</svg><button class="mo" data-a="orbx" aria-label="Close">2027</button>${WH.map(([v, t, g], i) => `<div class="sp"><button data-a="orbgo" data-v="${v}" data-n="${t}" style="width:${z}px;left:${-z / 2}px;top:${-z / 2 - 8}px"><img src="img/${g}.webp" alt="" draggable="false">${t}</button></div>`).join('')}</div><div class="ft"><button data-a="orbin">Play the opening</button><button data-a="orbx">Close</button></div>`;
+  )}</svg><button class="mo" data-a="orbx" aria-label="Close">2027</button>${WH.map(([v, t, g], i) => `<div class="sp"><button data-a="orbgo" data-v="${v}" data-n="${t}" style="width:${z}px;left:${-z / 2}px;top:${-z / 2 - 8}px"><img src="img/${g}.webp?v=2" alt="" draggable="false">${t}</button></div>`).join('')}</div><div class="ft"><button data-a="orbin">Play the opening</button><button data-a="orbx">Close</button></div>`;
   d.showModal();
   const P = [...d.querySelectorAll('.sp')];
   d._p = P.map((e, i) => {
