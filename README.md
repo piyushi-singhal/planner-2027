@@ -2,6 +2,8 @@
 
 Most planners are a grid of boxes. This one is a room by a snowy window, where every object on the sill opens a page: the guitar opens skills, the leather book opens the year, and the capsule machine hands you something new to be curious about.
 
+**[Open the live planner](https://planner-2027-mu-seven.vercel.app)**
+
 ![The opening, the wheel of pages and the vision book](docs/demo.webp)
 
 ## The room
