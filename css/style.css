@@ -3845,3 +3845,20 @@ button:hover > .slot i,
   max-width: min(52vw, 340px);
   display: block;
 }
+
+/* the cover keeps its shape at every window size */
+.book.shut,
+.book.one.shut {
+  min-height: 0;
+  align-items: start;
+}
+.book .cover,
+.book.one .cover,
+.fc > div > .cover {
+  aspect-ratio: 0.755;
+  min-height: 0;
+  height: auto;
+}
+.fc > div > .cover {
+  bottom: auto;
+}
