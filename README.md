@@ -35,6 +35,5 @@ Built with plain HTML, CSS and JavaScript, without a framework.
 
 This is a vibe-coded project. I set the idea, the references, the palette and the feedback, round after round. Claude wrote the code and the Blender scripts.
 
-The goals shown belong to an invented person. The 100 topics come from a post by [@afflatusvision](https://www.instagram.com/afflatusvision/).
 
 Made by [Piyushi Singhal](https://github.com/piyushi-singhal).
