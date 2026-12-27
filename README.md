@@ -16,8 +16,8 @@ The view follows the time of day, the moon follows its real phase, and every fin
 
 | | |
 | --- | --- |
-| ![Wheel of pages](docs/wheel.jpg)<br>**Wheel of pages.** Eight pages spring out from the moon. | ![Vision board](docs/board.jpg)<br>**Vision board.** Pictures on cork, tied with thread. Drag them anywhere. |
-| ![Vision book](docs/book.jpg)<br>**Vision book.** One spread for each goal, with pages that bend as they turn. | ![Capsule machine](docs/curious.jpg)<br>**Curious.** Turn the handle and one of 100 topics drops out. |
+| ![Wheel of pages](docs/wheel.jpg)<br>**Wheel of pages.** Eight pages spring out from the moon. | ![Vision board](docs/board.jpg)<br>**Vision board.** Nine parts of life on cork, each waiting for a picture. Drag them anywhere. |
+| ![Vision book](docs/book.jpg)<br>**Vision book.** One spread for each goal, with your own images and pages that bend as they turn. | ![Capsule machine](docs/curious.jpg)<br>**Curious.** Turn the handle and one of 100 topics drops out. |
 
 There is also a daily plan that shrinks on low-energy days, letters that fold into an envelope and close with a wax seal, a year of progress at a glance, and a jar for family memories.
 

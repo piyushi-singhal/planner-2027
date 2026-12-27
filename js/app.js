@@ -43,22 +43,6 @@ const A = {
       $(v === 'chai' ? '#enr' : '#habs')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    if (v === 'shiva') {
-      sp = 2 + goals().findIndex((x) => x.id === 'shiva');
-      half = 0;
-      if (sp < 2) sp = 1;
-      swap(
-        () => {
-          view = 'book';
-          history.replaceState(null, '', '#book');
-          render();
-          scrollTo(0, 0);
-        },
-        'book',
-        el,
-      );
-      return;
-    }
     A.go(v, el);
   },
   wheel() {
@@ -66,8 +50,8 @@ const A = {
   },
   name() {
     ask(
-      `<h2>Whose year is this?</h2><label>Name<input name="n" value="${esc(who())}" maxlength="24" required></label>`,
-      (f) => upd('settings', { name: f.get('n').trim() || ME.name }),
+      `<h2>Whose year is this?</h2><label>Name<input name="n" value="${esc(who())}" maxlength="24" placeholder="Your name"></label>`,
+      (f) => upd('settings', { name: f.get('n').trim() }),
     );
   },
   orbx() {
@@ -242,6 +226,7 @@ const A = {
       upd('goal-' + g, {
         id: g,
         own: 1,
+        o: goals().length,
         t: c.t,
         why: c.w || '',
         by: c.d || '2027-12-31',
@@ -331,14 +316,84 @@ const A = {
     }
   },
   words() {
-    const L = little();
+    const L = little(),
+      ph = [
+        'drank enough water',
+        'read a few pages',
+        'went outside',
+        'called a friend',
+        'cooked something',
+        'early to bed',
+      ];
     ask(
-      `<h2>Little things for me</h2>${L.map((x, i) => `<label>${i + 1}<input name="w${i}" value="${esc(x.t)}" maxlength="40"></label>`).join('')}<p class="sm dim">Leave one empty to drop it.</p>`,
+      `<h2>Little things for me</h2>${ph.map((x, i) => `<label>${i + 1}<input name="w${i}" value="${esc(L[i]?.t || '')}" placeholder="${x}" maxlength="40"></label>`).join('')}<p class="sm dim">Leave a line empty to drop it.</p>`,
+      (f) =>
+        upd('settings', {
+          little: ph
+            .map((_, i) => ({ id: L[i]?.id || uid() + i, t: f.get('w' + i).trim() }))
+            .filter((x) => x.t),
+        }),
+    );
+  },
+  bookedit() {
+    const G = goals(),
+      row = (g) =>
+        `<div class="bkrow" data-id="${g?.id || ''}"><textarea rows="1" maxlength="90" aria-label="Goal" placeholder="A new goal">${esc(g?.t || '')}</textarea><button type="button" data-a="bkup" aria-label="Move up">↑</button><button type="button" data-a="bkdown" aria-label="Move down">↓</button><button type="button" class="bare x" data-a="bkdel" aria-label="Remove">×</button></div>`;
+    ask(
+      `<h2>Edit your vision book</h2><label>Title of the vision page<input name="bookT" maxlength="40" value="${esc(set().bookT || 'my 2027 vision')}"></label><label>Heading above your goals<input name="bookH" maxlength="50" value="${esc(set().bookH || 'What this year is for')}"></label><h3 style="margin-top:8px">Goals</h3><div id="bkl">${G.map(row).join('') || row()}</div><button type="button" class="bare" data-a="bkadd">Add another goal</button>`,
       (f) => {
-        const n = L.map((x, i) => ({ ...x, t: f.get('w' + i).trim() })).filter((x) => x.t);
-        if (n.length) upd('settings', { little: n });
+        upd('settings', { bookT: f.get('bookT').trim(), bookH: f.get('bookH').trim() });
+        const keep = new Set();
+        [...document.querySelectorAll('#bkl .bkrow')].forEach((e, o) => {
+          const t = $('textarea', e).value.trim();
+          let id = e.dataset.id;
+          if (id) {
+            keep.add(id);
+            gUp(id, { o, ...(t ? { t } : {}) });
+          } else if (t) {
+            id = uid() + o;
+            upd('goal-' + id, { id, own: 1, o, t, why: '', by: '2027-12-31', ms: [], acts: [] });
+          }
+        });
+        const out = G.filter((g) => !keep.has(g.id));
+        out.forEach((g) => gUp(g.id, { gone: 1 }));
+        sp = Math.max(1, Math.min(sp, 1 + goals().length));
+        half = one() ? 1 : 0;
+        if (out.length)
+          toast(out.length === 1 ? 'Goal removed' : out.length + ' goals removed', () =>
+            out.forEach((g) => gUp(g.id, { gone: 0 })),
+          );
       },
     );
+  },
+  bkadd() {
+    const l = $('#bkl'),
+      n = l.lastElementChild?.cloneNode(true);
+    n.dataset.id = '';
+    $('textarea', n).value = '';
+    l.append(n);
+    $('textarea', n).focus();
+  },
+  bkup(v, el) {
+    const e = el.closest('.bkrow');
+    e.previousElementSibling?.before(e);
+    el.focus();
+  },
+  bkdown(v, el) {
+    const e = el.closest('.bkrow');
+    e.nextElementSibling?.after(e);
+    el.focus();
+  },
+  bkdel(v, el) {
+    const e = el.closest('.bkrow');
+    if (e.parentNode.children.length > 1) return e.remove();
+    e.dataset.id = '';
+    $('textarea', e).value = '';
+  },
+  delskill(v) {
+    upd('skill-' + v, { gone: 1 });
+    render();
+    toast('Skill removed', () => upd('skill-' + v, { gone: 0 }));
   },
   sl(v) {
     upd('day-' + jd, { sl: Math.max(0, Math.min(16, (day(jd).sl ?? 7) + +v)) });
@@ -369,8 +424,15 @@ const A = {
     render();
   },
   pal() {
-    const t = tops(cur).find((x) => !x.done);
-    toast(t ? 'Next: ' + (low(cur) ? t.s : t.t) : 'All three done. Go play!');
+    const T = tops(cur).filter((x) => x.t),
+      t = T.find((x) => !x.done);
+    toast(
+      !T.length
+        ? 'Add your first main task below'
+        : t
+          ? 'Next: ' + (low(cur) ? t.s : t.t)
+          : 'All three done. Go play!',
+    );
   },
   topic(v) {
     topic = v;
@@ -478,7 +540,7 @@ const A = {
   edtop(v) {
     const t = tops(cur)[v];
     ask(
-      `<h2>Edit task</h2><label>Task<input name="t" value="${esc(t.t)}" required></label><label>Smallest version, for low days<input name="s" value="${esc(t.s)}"></label><label>Minutes<input name="m" type="number" min="5" max="600" value="${t.m}"></label>`,
+      `<h2>${t.t ? 'Edit task' : 'Add a main task'}</h2><label>Task<input name="t" value="${esc(t.t)}" required></label><label>Smallest version, for low days<input name="s" value="${esc(t.s)}"></label><label>Minutes<input name="m" type="number" min="5" max="600" value="${t.m}"></label>`,
       (f) => {
         const T = mine(tops(cur));
         T[v] = { ...T[v], t: f.get('t'), s: f.get('s') || f.get('t'), m: +f.get('m') || 30 };
@@ -591,7 +653,7 @@ const A = {
   },
   addms(v) {
     const G = goal(v);
-    gUp(v, { ms: [...G.ms, { id: uid(), t: 'New step', d: G.by }] });
+    gUp(v, { ms: [...G.ms, { id: uid(), t: '', d: G.by }] });
     render();
   },
   delms(v) {
@@ -602,7 +664,7 @@ const A = {
     toast('Step removed', () => gUp(g, { ms: old }));
   },
   addact(v) {
-    gUp(v, { acts: [...goal(v).acts, { t: 'New small action', m: 30, s: '' }] });
+    gUp(v, { acts: [...goal(v).acts, { t: '', m: 30, s: '' }] });
     render();
   },
   delact(v) {
@@ -614,7 +676,7 @@ const A = {
   },
   newgoal() {
     const id = uid();
-    upd('goal-' + id, { id, own: 1, t: 'My new goal', why: '', by: '2027-12-31', ms: [], acts: [] });
+    upd('goal-' + id, { id, own: 1, o: goals().length, t: '', why: '', by: '2027-12-31', ms: [], acts: [] });
     turn(1 + goals().length, 0);
   },
   delgoal(v) {
@@ -664,7 +726,7 @@ const A = {
     toast('Removed', () => upd(v, { gone: 0 }));
   },
   delno(v) {
-    const old = doc('nos').l || ['Saying yes on the spot'];
+    const old = doc('nos').l || [];
     upd('nos', { l: old.filter((_, i) => i != v) });
     render();
     toast('Removed', () => upd('nos', { l: old }));
@@ -758,22 +820,16 @@ const C = {
       render();
     }
   },
-  async photo(e) {
-    const f = e.files[0];
+  async img(e) {
+    const f = e.files[0],
+      id = e.dataset.g;
     if (!f || !assets) return;
     toast('Adding your picture…');
     try {
-      const b = await createImageBitmap(f),
-        s = Math.min(1, 1100 / Math.max(b.width, b.height)),
-        c = document.createElement('canvas');
-      c.width = b.width * s;
-      c.height = b.height * s;
-      c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
-      const j = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)),
-        r = await assets.upload(j);
-      gUp(e.dataset.g, { pic: r.id });
+      const old = doc(id).pic || '';
+      upd(id, { pic: await shrink(f) });
       render();
-      toast('Picture added', () => gUp(e.dataset.g, { pic: '' }));
+      toast('Picture added', () => upd(id, { pic: old }));
     } catch {
       toast('That picture could not be added. Try a JPG or PNG');
     }
@@ -824,10 +880,9 @@ const I = {
     });
   },
   skill(e) {
-    const s = SK.find((x) => x[0] === e.dataset.g),
-      st = [...(doc('skill-' + s[0]).steps || s[2])];
+    const st = [...(doc('skill-' + e.dataset.g).steps || ['', '', '', '', ''])];
     st[e.dataset.k] = e.value;
-    upd('skill-' + s[0], { steps: st });
+    upd('skill-' + e.dataset.g, { steps: st });
   },
   rv1(e) {
     upd('week-' + monday(today()), { a: e.value });
@@ -861,6 +916,7 @@ document.addEventListener('submit', (e) => {
     fly($('button', e.target), 'mem' + t);
   }
   if (f === 'hab') upd('settings', { hab: [...habits(), { id: uid(), t }] });
+  if (f === 'skill') upd('skill-' + uid(), { own: 1, t, lvl: 0 });
   if (f === 'read') upd('read-' + uid(), { t });
   if (f === 'fund') {
     const n = +e.target.a.value;
@@ -875,7 +931,7 @@ document.addEventListener('submit', (e) => {
     topic = id;
   }
   if (f === 'friend') upd('friend-' + uid(), { n: t });
-  if (f === 'no') upd('nos', { l: [...(doc('nos').l || ['Saying yes on the spot']), t] });
+  if (f === 'no') upd('nos', { l: [...(doc('nos').l || []), t] });
   e.target.reset();
   render();
 });

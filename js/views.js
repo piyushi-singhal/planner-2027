@@ -1,33 +1,14 @@
 'use strict';
 /* ---------- pictures ---------- */
-const SC = {
-  tests: ['hourglass', '#d8c5a6'],
-  masters: ['uni', '#2b3a5c'],
-  paper: ['thesis', '#7a6350'],
-  college: ['cap', '#cdb592'],
-  body: ['gloves', '#38302b'],
-  art: ['guitar', '#5c6233'],
-  home: ['house', '#2a3350'],
-  travel: ['suitcase', '#e2d3b8'],
-  shiva: ['trishul', '#23222b'],
-  'a:money': ['jar', '#7a6350'],
-  'a:shine': ['mic', '#571723'],
-  'a:love': ['envelope', '#571723'],
-  'a:home': ['chai', '#5c6233'],
-  'a:me': ['kettle', '#d8c5a6'],
-  'a:make': ['brushes', '#2b3a5c'],
-  'a:learn': ['books', '#e2d3b8'],
-  'a:work': ['cap', '#38302b'],
-  'a:travel': ['globe', '#2a3350'],
-};
-const scene = (k) => {
-  const [n, b] = SC[k] || ['openbook', '#d8c5a6'];
-  return `<span class="pic sc" style="--sb:${b}"><img src="img/${n}.webp" alt="" draggable="false"></span>`;
-};
-const pic = (g) =>
-  /^[\w-]{8,}$/.test(g.pic || '')
-    ? `<img class="pic" src="${blob(g.pic)}" alt="" draggable="false">`
-    : scene(g.id);
+const slot = (t = 'Add an image') => `<span class="pic slot"><i aria-hidden="true"></i><em>${t}</em></span>`,
+  hasPic = (x) => /^[\w-]{8,}$/.test(x.pic || ''),
+  img = (x) => `<img class="pic" src="${blob(x.pic)}" alt="" draggable="false">`,
+  pic = (x, t) => (hasPic(x) ? img(x) : slot(t));
+/* a file button that puts a picture on any saved item */
+const addImg = (id, has, t = 'Add an image') =>
+  assets
+    ? `<label class="addimg ${has ? 'has' : ''}">${has ? 'Change image' : t}<input type="file" id="im-${id}" accept="image/png,image/jpeg,image/webp" data-c="img" data-g="${id}" class="sr"></label>`
+    : '';
 function moon(k) {
   const t = dt(k).getTime() + 72e6,
     p = ((((t - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1) + 1) % 1,
@@ -148,7 +129,8 @@ function room(cl) {
   sceneT = T;
   $('#mt').src = `img/room/mount_${T}.webp`;
   $('#rb').src = `img/room/base_${T}.webp`;
-  for (const b of document.querySelectorAll('.ob')) b.firstElementChild.src = `img/room/${b.dataset.n}_${T}.webp`;
+  for (const b of document.querySelectorAll('.ob'))
+    b.firstElementChild.src = `img/room/${b.dataset.n}_${T}.webp`;
 }
 {
   const S = $('#scene');
@@ -225,10 +207,11 @@ function room(cl) {
   }, 60);
   setTimeout(() => document.querySelectorAll('.ob.in').forEach((b) => b.classList.remove('in')), 2600);
 }
-const who = () => set().name || ME.name;
+const who = () => set().name || '';
 function hero() {
-  $('#brand').textContent = who() + "'s 2027";
-  document.title = who() + "'s 2027 planner";
+  const own = who() ? who() + "'s 2027" : 'My 2027';
+  $('#brand').textContent = own;
+  document.title = own + ' planner';
   document.documentElement.dataset.look = look();
   const now = today(),
     h = new Date().getHours(),
@@ -237,7 +220,9 @@ function hero() {
     t = tops(cur).filter((x) => x.done).length;
   room(nightNow() ? 'nite' : h < 11 ? 'am d' : h >= 17 ? 'eve' : 'day d');
   $('#hi').textContent =
-    cur === now ? g + ', ' + who() : nice(cur, { weekday: 'long', day: 'numeric', month: 'long' });
+    cur === now
+      ? g + (who() ? ', ' + who() : '')
+      : nice(cur, { weekday: 'long', day: 'numeric', month: 'long' });
   $('#sub').textContent =
     (cur === now ? nice(cur, long) + '. ' : '') +
     (cur === real() ? ph : '') +
@@ -248,15 +233,19 @@ function hero() {
       ? 'All three done. Go play!'
       : t
         ? `${3 - t} of 3 main tasks left.`
-        : 'Three things to turn into stars.');
-  $('#dates').innerHTML = bigs()
-    .filter((x) => !x.done && x.d >= now)
-    .slice(0, 4)
-    .map((x, i) => {
-      const n = diff(real(), x.d);
-      return `<div style="--n:${i}"><strong>${n ? n + (n === 1 ? ' day' : ' days') : 'Today'}</strong><span>${esc(x.t)}<br>${nice(x.d)}${x.ok ? '' : ', to confirm'}</span></div>`;
-    })
-    .join('');
+        : tops(cur).some((x) => x.t)
+          ? 'Turn your main tasks into stars.'
+          : 'Pick three things to turn into stars.');
+  $('#dates').innerHTML =
+    bigs()
+      .filter((x) => !x.done && x.d >= now)
+      .slice(0, 4)
+      .map((x, i) => {
+        const n = diff(real(), x.d);
+        return `<div style="--n:${i}"><strong>${n ? n + (n === 1 ? ' day' : ' days') : 'Today'}</strong><span>${esc(x.t)}<br>${nice(x.d)}${x.ok ? '' : ', to confirm'}</span></div>`;
+      })
+      .join('') ||
+    '<div style="--n:0"><strong>Your dates</strong><span>Goal steps with a date hang here</span></div>';
   sky();
 }
 function vToday() {
@@ -266,7 +255,9 @@ function vToday() {
     L = low(k),
     n = nowMin(),
     is = k === real(),
-    B = [...blocks(k)].sort((x, y) => x.s - y.s),
+    B = blocks(k)
+      .filter((b) => b.slot == null || T[b.slot].t)
+      .sort((x, y) => x.s - y.s),
     e = d.energy ?? 70;
   return `<div class="sec"><div class="row"><button data-a="day" data-v="-1" aria-label="Previous day">‹</button><input id="pick" type="date" min="2027-01-01" max="2027-12-31" value="${k}" data-c="pick" aria-label="Choose a day" style="width:160px"><button data-a="day" data-v="1" aria-label="Next day">›</button>${k === today() ? '' : '<button data-a="day" data-v="0">Back to today</button>'}</div><div id="looks"><span class="sm">Accent</span>${[
     ['wine', '#6d1f2f', 'Burgundy'],
@@ -279,14 +270,16 @@ function vToday() {
         `<button data-a="look" data-v="${v}" aria-label="${n}" title="${n}" aria-pressed="${look() === v}" style="background:${c}"></button>`,
     )
     .join('')}</div></div>
-<div class="two"><div class="stack"><section class="p"><img class="peek" src="img/hourglass.webp" alt=""><div class="sec"><h2>Three main tasks</h2></div>${T.map((t, i) => `<div class="task ${t.done ? 'done' : ''}">${tick(t.done, 'top', i, 'Done: ' + t.t)}<div class="grow"><strong>${esc(L ? t.s : t.t)}</strong><span class="dim sm">${esc(goal(t.g)?.t || 'My own')}, ${dur(L ? Math.max(10, Math.round(t.m / 20) * 5) : t.m)}</span></div>${t.done ? '' : `<button class="bare sm" data-a="swap" data-v="${i}">Swap</button><button class="bare sm" data-a="edtop" data-v="${i}">Edit</button>`}</div>`).join('')}</section>
+<div class="two"><div class="stack"><section class="p"><img class="peek" src="img/hourglass.webp" alt=""><div class="sec"><h2>Three main tasks</h2></div>${T.map((t, i) => (!t.t ? `<button class="slotrow" data-a="edtop" data-v="${i}"><i aria-hidden="true"></i>Add main task ${i + 1}</button>` : `<div class="task ${t.done ? 'done' : ''}">${tick(t.done, 'top', i, 'Done: ' + t.t)}<div class="grow"><strong>${esc(L ? t.s : t.t)}</strong><span class="dim sm">${esc(goal(t.g)?.t || 'My own')}, ${dur(L ? Math.max(10, Math.round(t.m / 20) * 5) : t.m)}</span></div>${t.done ? '' : `<button class="bare sm" data-a="swap" data-v="${i}">Swap</button><button class="bare sm" data-a="edtop" data-v="${i}">Edit</button>`}</div>`)).join('')}</section>
 <section class="p" id="enr"><div class="sec"><h2>How much energy today?</h2><strong id="ev">${e}%</strong></div><input id="energy" type="range" min="0" max="100" step="5" value="${e}" data-c="energy" aria-label="Energy today"><p class="dim" id="em">${energyText(e)}</p></section>
-${vWater(k)}<section class="p" id="habs"><img class="peek" src="img/plant.webp" alt=""><h2>Habits</h2><div style="margin-top:10px">${habits()
-    .map(
-      (h) =>
-        `<div class="li" style="padding:2px 0">${tick(d.hab?.[h.id], 'hab', k + '|' + h.id, h.t)}<span>${esc(h.t)}</span></div>`,
-    )
-    .join('')}</div></section>
+${vWater(k)}<section class="p" id="habs"><img class="peek" src="img/plant.webp" alt=""><h2>Habits</h2><div style="margin-top:10px">${
+    habits()
+      .map(
+        (h) =>
+          `<div class="li" style="padding:2px 0">${tick(d.hab?.[h.id], 'hab', k + '|' + h.id, h.t)}<span>${esc(h.t)}</span></div>`,
+      )
+      .join('') || '<p class="dim">What do you want to do most days?</p>'
+  }</div><form data-f="hab" class="row" style="margin-top:12px"><input name="t" class="grow" placeholder="Add a habit" aria-label="New habit" required maxlength="40" style="flex:1 1 150px"><button>Add</button></form></section>
 <section class="p"><img class="peek" src="img/jar.webp" alt=""><h2>One moment with family</h2><p class="dim sm" style="margin:6px 0 12px">Drops into the memory jar.</p>${memForm()}${(d.mem || []).map((x) => `<p class="msg">${esc(x.t)} <span class="dim">${esc(x.w)}</span></p>`).join('')}</section>
 ${(() => {
   const l = cards().filter((c) => !c.won);
@@ -294,20 +287,21 @@ ${(() => {
   const c = at(l, dayN(k));
   return `<section class="p"><h2 style="margin-bottom:14px">From your board</h2><div class="bod">${cpic(c)}<div><p style="font:400 23px/1.2 var(--hand)">${esc(c.t)}</p><button class="bare sm" style="padding-left:0" data-a="go" data-v="board">See the board</button></div></div></section>`;
 })()}<section class="p"><img class="peek" src="img/room/machine_d.webp" alt="" style="width:88px;top:-46px"><h2>Bored?</h2><p style="margin:8px 0 12px">Today's curious topic is <b>${esc(ofDay(k).t)}</b>, from ${esc(ofDay(k).c.toLowerCase())}.</p><button class="main" data-a="topic" data-v="${ofDay(k).id}">Look into it</button></section></div>
-<section class="p"><div class="sec"><h2>Your day</h2><div class="row">${is ? '<button data-a="late">Running late</button>' : ''}<button data-a="addb">Add</button></div></div><div id="tl">${B.map(
-    (b) => {
+<section class="p"><div class="sec"><h2>Your day</h2><div class="row">${is ? '<button data-a="late">Running late</button>' : ''}<button data-a="addb">Add</button></div></div><div id="tl">${
+    B.map((b) => {
       const t = b.slot != null ? T[b.slot] : null,
         l = len(b, k),
         on = t ? t.done : d.td?.[b.id],
         nowOn = is && !b.off && n >= b.s && n < b.s + l;
       return `<div class="blk ${b.fix ? 'fix' : t ? 'tsk' : ''} ${nowOn ? 'now' : ''} ${b.off ? 'off' : ''} ${on ? 'done' : ''}"><time>${b.off ? 'Later' : clock(b.s)}</time><i></i><button class="b" style="min-height:${Math.min(104, 44 + l * 0.32)}px" data-a="edb" data-v="${esc(b.id)}">${esc(t ? (L ? t.s : t.t) : b.t)}<br><span class="dim sm">${l ? dur(l) : ''}${b.fix ? (l ? ', ' : '') + 'fixed' : ', flexible'}${b.off ? ', did not fit' : ''}</span></button>${l ? tick(on, t ? 'top' : 'td', t ? b.slot : b.id, 'Done: ' + (t ? t.t : b.t)) : '<span></span>'}</div>`;
-    },
-  ).join('')}</div>
-<div class="row" style="margin-top:8px"><button class="bare sm" data-a="usual">Make this my usual day</button>${d.tl ? '<button class="bare sm" data-a="reset">Reset this day</button>' : ''}</div></section></div>`;
+    }).join('') ||
+    '<button class="slotrow" data-a="addb"><i aria-hidden="true"></i>Plan the first part of your day</button>'
+  }</div>
+<div class="row" style="margin-top:8px">${B.length ? '<button class="bare sm" data-a="usual">Make this my usual day</button>' : ''}${d.tl ? '<button class="bare sm" data-a="reset">Reset this day</button>' : ''}</div></section></div>`;
 }
 const energyText = (e) =>
   e < 40
-    ? 'Low day. Every task switches to its smallest version and flexible blocks shrink. Family time stays.'
+    ? 'Low day. Every task switches to its smallest version and flexible blocks shrink. Fixed blocks stay.'
     : e < 70
       ? 'Steady. Do the first task early, then coast.'
       : 'Good fuel. Start with the hardest thing.';
@@ -328,24 +322,24 @@ function spreads() {
   return [
     ['', null],
     [
-      `<img class="press" src="img/sprig.webp" alt="" style="right:-8px;top:-14px;rotate:38deg"><p class="hand">my 2027 vision</p><div class="coll">${G.slice(
+      `<img class="press" src="img/sprig.webp" alt="" style="right:-8px;top:-14px;rotate:38deg"><p class="hand">${esc(set().bookT || 'my 2027 vision')}</p><div class="coll">${G.slice(
         0,
         9,
       )
         .map(
           (g, i) =>
-            `<button data-a="page" data-v="${i + 2}" aria-label="Open ${esc(g.t)}">${pic(g)}</button>`,
+            `<button data-a="page" data-v="${i + 2}" aria-label="Open ${esc(g.t || 'goal')}">${pic(g, esc(g.t) || 'Your goal')}</button>`,
         )
         .join(
           '',
-        )}</div><p class="dim">Tap a picture to open that goal. Every goal page takes a photo of your own.</p>`,
-      `<h2>What this year is for</h2><div style="margin-top:12px">${G.map((g, i) => `<button class="gl" data-a="page" data-v="${i + 2}"><span>${esc(g.t)}</span><span class="dim sm" style="white-space:nowrap">${pct(g)}%, ${nice(g.by)}</span></button>`).join('')}</div><button class="main" data-a="newgoal" style="margin-top:16px">Add a goal</button>`,
+        )}${[...Array(Math.max(0, 9 - G.length))].map(() => `<button data-a="newgoal" aria-label="Add a goal">${slot('Add a goal')}</button>`).join('')}</div><p class="dim">Each picture is one goal. Tap an empty one to start.</p>`,
+      `<div class="sec"><h2>${esc(set().bookH || 'What this year is for')}</h2><button class="sm" data-a="bookedit">Edit book</button></div><div style="margin-top:12px">${G.map((g, i) => `<button class="gl" data-a="page" data-v="${i + 2}"><span>${esc(g.t || 'Untitled goal')}</span><span class="dim sm" style="white-space:nowrap">${pct(g)}%, ${nice(g.by)}</span></button>`).join('') || '<p class="dim">Nothing here yet. Add the first thing you want from this year.</p>'}</div><button class="main" data-a="newgoal" style="margin-top:16px">Add a goal</button>`,
     ],
     ...G.map((g) => [
-      `<textarea id="gt-${g.id}" class="ttl" rows="1" data-c="gf" data-g="${g.id}" data-k="t" aria-label="Goal">${esc(g.t)}</textarea><div class="big">${pic(g)}${assets ? `<label>Change picture<input type="file" id="gp-${g.id}" accept="image/png,image/jpeg,image/webp" data-c="photo" data-g="${g.id}" class="sr"></label>` : ''}</div>
-  <label class="dim sm" for="gw-${g.id}">Why it matters</label><textarea id="gw-${g.id}" data-c="gf" data-g="${g.id}" data-k="why" rows="2">${esc(g.why)}</textarea><div class="row" style="margin:14px 0 10px"><label class="grow" for="gb-${g.id}">Finish by</label><input id="gb-${g.id}" type="date" value="${esc(g.by)}" data-c="gf" data-g="${g.id}" data-k="by"></div><div class="pr"><i style="width:${pct(g)}%"></i></div><p class="dim sm" style="margin-top:6px">${g.ms.filter((x) => x.done).length} of ${g.ms.length} steps done</p><button class="bare sm" data-a="delgoal" data-v="${g.id}">Remove goal</button>`,
-      `<h2>One step, then the next</h2><div style="margin-top:12px">${g.ms.map((x) => `<div class="ms">${tick(x.done, 'ms', g.id + '|' + x.id, 'Done: ' + x.t)}<textarea id="ms-${g.id}-${x.id}" rows="1" data-c="mst" data-g="${g.id}" data-k="${x.id}" aria-label="Step">${esc(x.t)}</textarea><input id="md-${g.id}-${x.id}" type="date" value="${esc(x.d)}" data-c="msd" data-g="${g.id}" data-k="${x.id}" aria-label="Date"><button class="bare x" data-a="delms" data-v="${g.id}|${x.id}" aria-label="Remove step">×</button></div>`).join('')}</div><button class="bare" data-a="addms" data-v="${g.id}">Add a step</button>
-  ${g.id === 'tests' ? '<p class="dim" style="margin-top:12px">The next test on this page sets your first main task every day.</p>' : g.id === 'home' ? '<p class="dim" style="margin-top:12px">Time with them is already fixed in your day, so nothing here competes with it.</p>' : `<h3 style="margin:18px 0 4px">Small actions that feed your day</h3>${g.acts.map((x, i) => `<div class="ms"><textarea id="ac-${g.id}-${i}" rows="1" data-c="act" data-g="${g.id}" data-k="${i}" aria-label="Action">${esc(x.t)}</textarea><span class="dim sm" style="white-space:nowrap">${dur(x.m)}</span><button class="bare x" data-a="delact" data-v="${g.id}|${i}" aria-label="Remove action">×</button></div>`).join('')}<button class="bare" data-a="addact" data-v="${g.id}">Add an action</button>`}`,
+      `<textarea id="gt-${g.id}" class="ttl" rows="1" data-c="gf" data-g="${g.id}" data-k="t" aria-label="Goal" placeholder="Name this goal">${esc(g.t)}</textarea><div class="big">${pic(g, assets ? '' : 'Your image')}${addImg('goal-' + g.id, hasPic(g))}</div>
+  <label class="dim sm" for="gw-${g.id}">Why it matters</label><textarea id="gw-${g.id}" data-c="gf" data-g="${g.id}" data-k="why" rows="2" placeholder="Because…">${esc(g.why)}</textarea><div class="row" style="margin:14px 0 10px"><label class="grow" for="gb-${g.id}">Finish by</label><input id="gb-${g.id}" type="date" value="${esc(g.by)}" data-c="gf" data-g="${g.id}" data-k="by"></div><div class="pr"><i style="width:${pct(g)}%"></i></div><p class="dim sm" style="margin-top:6px">${g.ms.filter((x) => x.done).length} of ${g.ms.length} steps done</p><button class="bare sm" data-a="delgoal" data-v="${g.id}">Remove goal</button>`,
+      `<h2>One step, then the next</h2><div style="margin-top:12px">${g.ms.map((x) => `<div class="ms">${tick(x.done, 'ms', g.id + '|' + x.id, 'Done: ' + x.t)}<textarea id="ms-${g.id}-${x.id}" rows="1" data-c="mst" data-g="${g.id}" data-k="${x.id}" aria-label="Step" placeholder="A small step">${esc(x.t)}</textarea><input id="md-${g.id}-${x.id}" type="date" value="${esc(x.d)}" data-c="msd" data-g="${g.id}" data-k="${x.id}" aria-label="Date"><button class="bare x" data-a="delms" data-v="${g.id}|${x.id}" aria-label="Remove step">×</button></div>`).join('')}</div><button class="bare" data-a="addms" data-v="${g.id}">Add a step</button>
+  <h3 style="margin:18px 0 4px">Small actions that feed your day</h3>${g.acts.map((x, i) => `<div class="ms"><textarea id="ac-${g.id}-${i}" rows="1" data-c="act" data-g="${g.id}" data-k="${i}" aria-label="Action" placeholder="Something you can do in a day">${esc(x.t)}</textarea><span class="dim sm" style="white-space:nowrap">${dur(x.m)}</span><button class="bare x" data-a="delact" data-v="${g.id}|${i}" aria-label="Remove action">×</button></div>`).join('')}<button class="bare" data-a="addact" data-v="${g.id}">Add an action</button>`,
     ]),
     [
       `<p class="hand">twelve months</p><div class="yr">${[...Array(12)]
@@ -363,7 +357,7 @@ function spreads() {
             .join('')}</div>`;
         })
         .join('')}</div>`,
-      `<h2>Dates to lock in</h2><p class="dim" style="margin:8px 0">Change a date here and the whole planner follows. Fill the star once it is booked or confirmed.</p>${bigs()
+      `<h2>Dates to lock in</h2><p class="dim" style="margin:8px 0">Every step you add to a goal shows up here. Fill the star once it is booked or confirmed.</p>${bigs()
         .map(
           (x) =>
             `<div class="ms">${tick(x.ok, 'ok', x.g + '|' + x.id, 'Confirmed: ' + x.t)}<span class="grow">${esc(x.t)}</span><input id="kd-${x.g}-${x.id}" type="date" value="${esc(x.d)}" data-c="msd" data-g="${x.g}" data-k="${x.id}" aria-label="${esc(x.t)} date"></div>`,
@@ -386,7 +380,7 @@ function vBook() {
   sp = Math.min(sp, s.length - 1);
   const [l, r] = s[sp],
     o = one();
-  return `<div id="stage"><div class="book ${o ? 'one' : ''} ${sp === 0 ? 'shut' : ''}">${o ? page(sp === 0 ? null : s[sp][half]) : page(l) + page(r)}${sp === 0 || o ? '' : '<i class="rib"></i>'}</div></div><div id="bnav"><button data-a="flip" data-v="-1" aria-label="Previous page">‹</button><button data-a="page" data-v="0">Cover</button><button data-a="page" data-v="1">Vision</button><button data-a="page" data-v="2">Goals</button><button data-a="page" data-v="${yearAt()}">Year</button><button data-a="page" data-v="${yearAt() + 1}">Review</button><button data-a="flip" data-v="1" aria-label="Next page">›</button></div>`;
+  return `<div id="stage"><div class="book ${o ? 'one' : ''} ${sp === 0 ? 'shut' : ''}">${o ? page(sp === 0 ? null : s[sp][half]) : page(l) + page(r)}${sp === 0 || o ? '' : '<i class="rib"></i>'}</div></div><div id="bnav"><button data-a="flip" data-v="-1" aria-label="Previous page">‹</button><button data-a="page" data-v="0">Cover</button><button data-a="page" data-v="1">Vision</button><button data-a="${goals().length ? 'page' : 'newgoal'}" data-v="2">Goals</button><button data-a="page" data-v="${yearAt()}">Year</button><button data-a="page" data-v="${yearAt() + 1}">Review</button><button data-a="flip" data-v="1" aria-label="Next page">›</button><button class="main" data-a="bookedit">Edit book</button></div>`;
 }
 async function turn(to, th = 0) {
   const s = spreads(),
@@ -424,14 +418,11 @@ function vProgress() {
     k = add(k, -1);
   }
   const fam = Object.keys(D).filter(
-      (k) =>
-        k.startsWith('day-') &&
-        k >= 'day-2027' &&
-        (D[k].hab?.fam || D[k].mem?.length || PLAN.family.some((f) => D[k].td?.[f])),
+      (k) => k.startsWith('day-') && k >= 'day-2027' && D[k].mem?.length,
     ).length,
     W = [0, 1, 2, 3, 4, 5, 6].map((i) => add(wk, i)),
     E = [...Array(14)].map((_, i) => add(T, i - 13)).filter((k) => k >= Y0);
-  return `<h1 style="font-size:38px;margin-bottom:22px">Your progress</h1><div class="fig"><div><strong>${ids.length}</strong><span class="dim">${ids.length === 1 ? 'star' : 'stars'} collected</span></div><div><strong>${days.length}</strong><span class="dim">${days.length === 1 ? 'day' : 'days'} shown up</span></div><div><strong>${st}</strong><span class="dim">${st === 1 ? 'day' : 'days'} in a row</span></div><div><strong>${fam}</strong><span class="dim">${fam === 1 ? 'day' : 'days'} with family</span></div></div>
+  return `<h1 style="font-size:38px;margin-bottom:22px">Your progress</h1><div class="fig"><div><strong>${ids.length}</strong><span class="dim">${ids.length === 1 ? 'star' : 'stars'} collected</span></div><div><strong>${days.length}</strong><span class="dim">${days.length === 1 ? 'day' : 'days'} shown up</span></div><div><strong>${st}</strong><span class="dim">${st === 1 ? 'day' : 'days'} in a row</span></div><div><strong>${fam}</strong><span class="dim">${fam === 1 ? 'day' : 'days'} with a memory kept</span></div></div>
 <div class="stack"><div class="two"><section class="p"><div class="sec"><h2>Habits this week</h2><div class="row"><button data-a="wk" data-v="-7" aria-label="Previous week">‹</button><span class="sm">${nice(wk < Y0 ? Y0 : wk)} to ${nice(W[6])}</span><button data-a="wk" data-v="7" aria-label="Next week">›</button></div></div><div class="hab dim sm" style="border:0"><span></span>${W.map((k) => (k < Y0 ? '<span></span>' : `<span style="${k === T ? 'color:var(--ink);font-weight:800' : ''}">${'SMTWTFS'[dt(k).getDay()]}<br>${dt(k).getDate()}</span>`)).join('')}</div>${habits()
     .map(
       (h) =>
@@ -440,12 +431,15 @@ function vProgress() {
     .join(
       '',
     )}<form data-f="hab" class="row" style="margin-top:12px"><input id="nhab" name="t" class="grow" placeholder="Add a habit" aria-label="New habit" required maxlength="40" style="flex:1 1 150px"><button>Add</button></form></section>
-<section class="p"><h2>Goals</h2><div style="margin-top:12px">${goals()
-    .map(
-      (g) =>
-        `<div class="gb"><span>${esc(g.t)}</span><div class="pr"><i style="width:${pct(g)}%"></i></div><span class="sm">${pct(g)}%</span></div>`,
-    )
-    .join('')}</div></section></div>
+<section class="p"><h2>Goals</h2><div style="margin-top:12px">${
+    goals()
+      .map(
+        (g) =>
+          `<div class="gb"><span>${esc(g.t || 'Untitled goal')}</span><div class="pr"><i style="width:${pct(g)}%"></i></div><span class="sm">${pct(g)}%</span></div>`,
+      )
+      .join('') ||
+    '<p class="dim" style="margin-bottom:12px">Goals you add in the vision book show their progress here.</p><button data-a="go" data-v="book">Open the vision book</button>'
+  }</div></section></div>
 <section class="p"><div class="sec"><h2>365 days</h2><span class="dim sm">Beige means you showed up, dark means a big day. Tap one to open it.</span></div><div class="ygrid">${[
     ...Array(12),
   ]
@@ -466,33 +460,29 @@ function vProgress() {
 }
 function vSkills() {
   const W = monday(today());
-  return `<h1 style="font-size:38px">Skill trails</h1><p class="dim" style="margin:8px 0 22px;max-width:65ch">Each star is one step. Practise, collect it, and move along the trail. Learn flips only on a mat with a coach beside you.</p><div class="sky">${SK.map(
-    ([id, name, steps, pts]) => {
-      const d = doc('skill-' + id),
-        l = d.lvl || 0,
-        S2 = d.steps || steps,
-        log = d.log || [],
-        wkN = log.filter((x) => x.d >= W).length,
-        tot = log.reduce((n, x) => n + x.m, 0),
-        fork = id === 'shiva',
-        P2 = (n) => pts[n].join(' ');
-      const lines = fork
-        ? [
-            [0, 1],
-            [1, 2],
-            [1, 3],
-            [1, 4],
-          ]
-        : [
-            [0, 1],
-            [1, 2],
-            [2, 3],
-            [3, 4],
-          ];
-      return `<section class="p"><div class="skh"><h2>${name}</h2><img src="img/${{ kick: 'gloves', gym: 'kettle', run: 'shuttle', flex: 'ymat', flip: 'rings', guitar: 'guitar', sing: 'mic', draw: 'brushes', shiva: 'trishul' }[id]}.webp" alt=""></div><svg class="c" viewBox="0 0 300 140" role="img" aria-label="${name}: ${l} of 5 stars lit">${lines.map(([p, q]) => `<path d="M${P2(p)}L${P2(q)}" stroke="var(--ink)" stroke-width="${q < l ? 3.5 : 2}" stroke-linecap="round" ${q < l ? '' : 'stroke-dasharray="1 7"'}/>`).join('')}${pts.map((p, i) => (i < l ? `<path transform="translate(${p[0] - 15} ${p[1] - 15}) scale(1.25)" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z" fill="var(--pop)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>` : `<circle cx="${p[0]}" cy="${p[1]}" r="${i === l ? 10 : 7}" fill="${i === l ? 'var(--tan)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`)).join('')}</svg>
-<p class="dim sm" style="margin:4px 0 10px">${wkN} ${wkN === 1 ? 'session' : 'sessions'} this week${tot ? ', ' + dur(tot) + ' in total' : ''}</p>${l < 5 ? `<label class="sm dim" for="sk-${id}">Next star</label><input id="sk-${id}" value="${esc(S2[l])}" data-c="skill" data-g="${id}" data-k="${l}">` : '<p>Trail complete. You did it!</p>'}<div class="row" style="margin-top:12px"><button data-a="log" data-v="${id}|15" class="sm">+15 min</button><button data-a="log" data-v="${id}|30" class="sm">+30 min</button>${l < 5 ? `<button class="main sm" data-a="lvl" data-v="${id}|1">Got it!</button>` : ''}${l ? `<button class="bare sm" data-a="lvl" data-v="${id}|-1">Undo star</button>` : ''}</div></section>`;
-    },
-  ).join('')}</div>`;
+  return `<h1 style="font-size:38px">Skill trails</h1><p class="dim" style="margin:8px 0 22px;max-width:65ch">Each star is one step. Practise, collect it, and move along the trail.</p><form data-f="skill" class="row" style="max-width:520px;margin-bottom:30px"><input name="t" class="grow" placeholder="A skill you want to grow" aria-label="New skill" required maxlength="40" style="flex:1 1 200px"><button class="main">Add a skill</button></form><div class="sky">${
+    skills()
+      .map(({ id, t: name, i }) => {
+        const steps = ['', '', '', '', ''],
+          pts = TRAILS[i % TRAILS.length];
+        const d = doc('skill-' + id),
+          l = d.lvl || 0,
+          S2 = d.steps || steps,
+          log = d.log || [],
+          wkN = log.filter((x) => x.d >= W).length,
+          tot = log.reduce((n, x) => n + x.m, 0),
+          P2 = (n) => pts[n].join(' ');
+        const lines = [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+          [3, 4],
+        ];
+        return `<section class="p"><div class="skh"><h2>${esc(name)}</h2><div class="skp">${pic(d, '')}${addImg('skill-' + id, hasPic(d))}</div></div><svg class="c" viewBox="0 0 300 140" role="img" aria-label="${esc(name)}: ${l} of 5 stars lit">${lines.map(([p, q]) => `<path d="M${P2(p)}L${P2(q)}" stroke="var(--ink)" stroke-width="${q < l ? 3.5 : 2}" stroke-linecap="round" ${q < l ? '' : 'stroke-dasharray="1 7"'}/>`).join('')}${pts.map((p, i) => (i < l ? `<path transform="translate(${p[0] - 15} ${p[1] - 15}) scale(1.25)" d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z" fill="var(--pop)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>` : `<circle cx="${p[0]}" cy="${p[1]}" r="${i === l ? 10 : 7}" fill="${i === l ? 'var(--tan)' : 'var(--card)'}" stroke="var(--ink)" stroke-width="2.5"/>`)).join('')}</svg>
+<p class="dim sm" style="margin:4px 0 10px">${wkN} ${wkN === 1 ? 'session' : 'sessions'} this week${tot ? ', ' + dur(tot) + ' in total' : ''}</p>${l < 5 ? `<label class="sm dim" for="sk-${id}">Next star</label><input id="sk-${id}" value="${esc(S2[l])}" placeholder="The next small step" data-c="skill" data-g="${id}" data-k="${l}">` : '<p>Trail complete. You did it!</p>'}<div class="row" style="margin-top:12px"><button data-a="log" data-v="${id}|15" class="sm">+15 min</button><button data-a="log" data-v="${id}|30" class="sm">+30 min</button>${l < 5 ? `<button class="main sm" data-a="lvl" data-v="${id}|1">Got it!</button>` : ''}${l ? `<button class="bare sm" data-a="lvl" data-v="${id}|-1">Undo star</button>` : ''}<button class="bare sm" data-a="delskill" data-v="${id}">Remove</button></div></section>`;
+      })
+      .join('') || '<p class="dim">No trails yet. Add a skill and its five stars appear.</p>'
+  }</div>`;
 }
 const friends = () =>
   Object.keys(D)
@@ -514,7 +504,7 @@ function meets(k) {
 function verdict(k) {
   if (k < today()) return 'That day has already passed.';
   const lim = set().lim || 3,
-    e = bigs().find((x) => !x.done && x.d >= k && diff(k, x.d) <= 2 && x.id !== 'fly'),
+    e = bigs().find((x) => !x.done && x.d >= k && diff(k, x.d) <= 2),
     b = blocks(k).find((x) => x.id === 'fr'),
     n = meets(k);
   if (e)
@@ -524,12 +514,12 @@ function verdict(k) {
 }
 function vPeople() {
   const M = memories(),
-    no = doc('nos').l || ['Saying yes on the spot'],
+    no = doc('nos').l || [],
     lim = set().lim || 3,
     F2 = friends(),
     pd = nice(add(today(), 7), { weekday: 'long' });
   return `<h1 style="font-size:38px;margin-bottom:22px">Your people</h1><div class="two"><div class="stack"><section class="p"><h2 style="margin-bottom:16px">Memory jar</h2><div class="jar"><img src="img/jar.webp" alt="Jar with ${M.length} memories">
-<div><p class="dim" style="margin-bottom:12px">${M.length ? `${M.length} ${M.length === 1 ? 'moment' : 'moments'} kept.` : "Empty for now. Tonight's breakfast talk could be the first."}</p>${memForm()}${M.length ? '<button data-a="pull" style="margin-top:10px">Pull one out</button>' : ''}${pulled ? `<p class="msg" style="font-size:19px">${esc(pulled.t)}<br><span class="dim sm">${esc(pulled.w)}, ${nice(pulled.d, long)}</span></p>` : ''}</div></div></section>
+<div><p class="dim" style="margin-bottom:12px">${M.length ? `${M.length} ${M.length === 1 ? 'moment' : 'moments'} kept.` : 'Empty for now. Tonight could be the first.'}</p>${memForm()}${M.length ? '<button data-a="pull" style="margin-top:10px">Pull one out</button>' : ''}${pulled ? `<p class="msg" style="font-size:19px">${esc(pulled.t)}<br><span class="dim sm">${esc(pulled.w)}, ${nice(pulled.d, long)}</span></p>` : ''}</div></div></section>
 <section class="p"><img class="peek" src="img/camera.webp" alt="" style="top:-62px;right:8px;width:92px"><div class="sec"><h2>Friends</h2><label class="row sm" for="lim">Meetups a week <input id="lim" type="number" min="0" max="14" value="${lim}" data-c="lim" style="width:70px"></label></div><p class="dim">${meets(today())} of ${lim} this week.</p>${F2.map((f) => `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 130px"><h3>${esc(f.n)}</h3><span class="dim sm">${f.last ? 'Last met ' + nice(f.last) : 'Not met yet this year'}</span></div><input id="nx-${f.id}" type="date" value="${esc(f.next || '')}" data-c="next" data-g="${f.id}" aria-label="Next plan with ${esc(f.n)}" style="width:150px"><button class="sm" data-a="met" data-v="${f.id}">Met today</button><button class="bare x" data-a="delf" data-v="${f.id}" aria-label="Remove ${esc(f.n)}">×</button></div>`).join('')}<form data-f="friend" class="row" style="margin-top:14px"><input id="nfr" name="t" placeholder="Friend or group name" aria-label="Friend or group" required maxlength="60" style="flex:1 1 160px"><button>Add</button></form></section></div>
 <div class="stack"><section class="p"><h2>Before you say yes</h2><div class="row" style="margin-top:12px"><label for="yes">They want to meet on</label><input id="yes" type="date" min="2027-01-01" value="${yes}" data-c="yes" style="width:160px"></div><p class="msg" id="verdict" style="font-size:18px">${esc(verdict(yes))}</p></section>
 <section class="p"><img class="peek" src="img/envelope.webp" alt=""><h2>Kind ways to say no</h2>${SIDE.map(([t, x], i) => `<div class="li"><div class="grow"><span class="dim sm">${t}</span><br>${esc(x.replace('{day}', pd))}</div><button class="sm" data-a="copy" data-v="${i}">Copy</button></div>`).join('')}</section>
@@ -572,7 +562,7 @@ function vCurious() {
     `<button class="${tdoc(t.id).done ? 'got' : ''}" data-a="topic" data-v="${esc(t.id)}">${esc(t.t)}</button>`;
   return `<h1 style="font-size:44px">Bored? Turn the handle</h1><p style="margin:8px 0 20px;max-width:60ch">One capsule, one idea worth fifteen minutes. ${got ? `You have opened ${got} of ${L.length}.` : `${L.length} are waiting inside.`}</p>
 <div id="cur"><div id="mac"><canvas aria-hidden="true"></canvas><img class="m" src="img/machine.webp" alt="" draggable="false"><button id="crank" class="${busy ? '' : 'idle'}" data-a="draw" aria-label="Turn the handle for a new topic"><img src="img/crank.webp" alt="" draggable="false"></button></div>
-<div id="out"><div class="halves"><img src="img/bot${Math.max(0, ci)}.webp" alt=""><img class="tp" src="img/top.webp" alt=""></div><article id="slip"><span class="dim">${esc(x.c)}</span><h2>${esc(x.t)}</h2><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://en.wikipedia.org/w/index.php?search=${q}">Wikipedia</a><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}">YouTube</a><button data-a="timer" id="clock">${endAt ? left() : 'Start 15 minutes'}</button></div><label for="tn1">One thing I learnt</label><textarea id="tn1" rows="2" data-c="tnote" data-g="${esc(x.id)}" data-k="n" placeholder="In my own words…">${esc(d.n || '')}</textarea><label for="tn2">What could be wrong with it, or where I can use it</label><textarea id="tn2" rows="1" data-c="tnote" data-g="${esc(x.id)}" data-k="u" placeholder="In my paper, an interview, with friends…">${esc(d.u || '')}</textarea><div class="row" style="margin-top:16px"><button class="main" data-a="explored" data-v="${esc(x.id)}">${d.done ? 'Explored. Undo' : 'I explored this'}</button>${d.own ? `<button class="bare sm" data-a="delt" data-v="${esc(x.id)}">Remove topic</button>` : ''}</div></article></div></div>
+<div id="out"><div class="halves"><img src="img/bot${Math.max(0, ci)}.webp" alt=""><img class="tp" src="img/top.webp" alt=""></div><article id="slip"><span class="dim">${esc(x.c)}</span><h2>${esc(x.t)}</h2><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://en.wikipedia.org/w/index.php?search=${q}">Wikipedia</a><a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${q}">YouTube</a><button data-a="timer" id="clock">${endAt ? left() : 'Start 15 minutes'}</button></div><label for="tn1">One thing I learnt</label><textarea id="tn1" rows="2" data-c="tnote" data-g="${esc(x.id)}" data-k="n" placeholder="In my own words…">${esc(d.n || '')}</textarea><label for="tn2">What could be wrong with it, or where I can use it</label><textarea id="tn2" rows="1" data-c="tnote" data-g="${esc(x.id)}" data-k="u" placeholder="At work, in a conversation, with friends…">${esc(d.u || '')}</textarea><div class="row" style="margin-top:16px"><button class="main" data-a="explored" data-v="${esc(x.id)}">${d.done ? 'Explored. Undo' : 'I explored this'}</button>${d.own ? `<button class="bare sm" data-a="delt" data-v="${esc(x.id)}">Remove topic</button>` : ''}</div></article></div></div>
 <h2 style="text-align:center;margin:64px 0 4px;font-size:34px">Everything in the machine</h2><p style="text-align:center">Explored ones are sealed in wax.</p>${wheel()}
 <details class="all"><summary>Show them as a list, or add my own</summary><div class="chips">${TOPICS.map((g) => `<h3>${esc(g.c)}</h3>${g.l.map(chip).join('')}`).join('')}<h3>My own ideas</h3>${own().map(chip).join('')}</div><form data-f="topic" class="row" style="margin-top:14px"><input id="ntop" name="t" placeholder="Something I wonder about" aria-label="New topic" required maxlength="80" style="flex:1 1 170px"><button>Add</button></form></details><p class="sm dim" style="margin-top:18px;text-align:center">The 100 topics come from a post by @afflatusvision.</p>`;
 }
@@ -847,15 +837,14 @@ setInterval(() => {
 /* vision board */
 const cards = () =>
   [
-    ...CARDS.map((c) => ({ ...c, ...doc('card-' + c.id) })),
     ...Object.keys(D)
       .filter((k) => k.startsWith('card-') && D[k].own)
       .sort()
       .map((k) => D[k]),
   ].filter((c) => !c.gone);
-const cpic = (c) => pic({ id: c.art || 'a:' + c.a, pic: c.pic });
+const cpic = (c) => pic(c);
 function cutout(c) {
-  return `<div class="cut ${c.won ? 'won' : ''}" id="cut-${esc(c.id)}"><div class="in"><button class="f" data-a="cflip" data-v="${esc(c.id)}" aria-label="${esc(c.t)}. Turn over">${cpic(c)}<span>${esc(c.t)}</span></button><div class="k"><b>${esc(c.t)}</b><span>${c.d ? 'By ' + nice(c.d, { day: 'numeric', month: 'long', year: 'numeric' }) : 'No date yet'}</span><span><b>Why:</b> ${esc(c.w || 'Write this, it matters most')}</span><div class="row"><button data-a="cflip" data-v="${esc(c.id)}">Turn back</button><button data-a="cedit" data-v="${esc(c.id)}">Edit</button><button data-a="cwon" data-v="${esc(c.id)}">${c.won ? 'Not yet' : 'It happened'}</button><button data-a="cgoal" data-v="${esc(c.id)}">${goal(c.g) ? 'Open goal' : 'Make it a goal'}</button></div></div></div></div>`;
+  return `<div class="cut ${c.won ? 'won' : ''}" id="cut-${esc(c.id)}"><div class="in"><button class="f" data-a="cflip" data-v="${esc(c.id)}" aria-label="${esc(c.t)}. Turn over">${cpic(c)}<span>${esc(c.t)}</span></button>${hasPic(c) ? '' : addImg('card-' + c.id, false)}<div class="k"><b>${esc(c.t)}</b><span>${c.d ? 'By ' + nice(c.d, { day: 'numeric', month: 'long', year: 'numeric' }) : 'No date yet'}</span><span><b>Why:</b> ${esc(c.w || 'Write this, it matters most')}</span><div class="row"><button data-a="cflip" data-v="${esc(c.id)}">Turn back</button><button data-a="cedit" data-v="${esc(c.id)}">Edit</button><button data-a="cwon" data-v="${esc(c.id)}">${c.won ? 'Not yet' : 'It happened'}</button><button data-a="cgoal" data-v="${esc(c.id)}">${goal(c.g) ? 'Open goal' : 'Make it a goal'}</button></div></div></div></div>`;
 }
 const put = (id, p, html, cls = '') =>
   `<div class="it ${cls}" data-it="${esc(id)}" style="left:${p.x}cqw;top:${p.y}cqw;width:${p.w}cqw;rotate:${p.r || 0}deg;z-index:${p.z || 1}">${html}</div>`;
@@ -876,7 +865,7 @@ function vItems(C2, me) {
       put(
         'L-' + id,
         P['L-' + id] || { x: cx, y, w: 28 },
-        `<h3>${name}<button data-a="cadd" data-v="${id}" aria-label="Add to ${name}">+</button></h3>${n || mid ? '' : `<div class="blank"><span>${q}</span><button data-a="cadd" data-v="${id}">Write it down</button></div>`}`,
+        `<h3>${name}<button data-a="cadd" data-v="${id}" aria-label="Add to ${name}">+</button></h3>${n || mid ? '' : `<button class="blank" data-a="cadd" data-v="${id}">${slot()}<span>${q}</span></button>`}`,
       ),
     );
     if (mid) out.push(put('me', P.me || { x: cx, y: y + 5.5, w: 15.5, r: -2, z: 2 }, me));
@@ -1128,7 +1117,7 @@ function vBoard() {
     ['q2', 'Which one would you still want if nobody could ever know about it?'],
     ['q3', 'What would these let you stop worrying about?'],
   ];
-  return `<div class="sec"><div><h1 style="font-size:38px">Vision board</h1><p style="margin-top:6px">${C2.length} pictures. ${won ? won + ' already happened.' : matchMedia('(pointer:coarse)').matches ? 'Tap one to read the back. Press Arrange to move them anywhere.' : 'Drag them anywhere. Click one to read the back.'}</p></div><div class="row"><button class="main" data-a="cadd">Add a picture</button><button data-a="arr" aria-pressed="${arr}">${arr ? 'Done arranging' : 'Arrange'}</button><button data-a="full">Full screen</button>${B.pos && Object.keys(B.pos).length ? '<button class="bare" data-a="tidy">Tidy up</button>' : ''}</div></div>
+  return `<div class="sec"><div><h1 style="font-size:38px">Vision board</h1><p style="margin-top:6px">${C2.length ? C2.length + (C2.length === 1 ? ' picture. ' : ' pictures. ') : 'Empty and ready. Add your first picture. '}${!C2.length ? '' : won ? won + ' already happened.' : matchMedia('(pointer:coarse)').matches ? 'Tap one to read the back. Press Arrange to move them anywhere.' : 'Drag them anywhere. Click one to read the back.'}</p></div><div class="row"><button class="main" data-a="cadd">Add a picture</button><button data-a="arr" aria-pressed="${arr}">${arr ? 'Done arranging' : 'Arrange'}</button><button data-a="full">Full screen</button>${B.pos && Object.keys(B.pos).length ? '<button class="bare" data-a="tidy">Tidy up</button>' : ''}</div></div>
 <div id="board" class="${arr ? 'arr' : ''}"><p class="hand">this is my 2027</p>${B.line ? `<p class="ln">${esc(B.line)}</p>` : ''}<div class="lay">${vItems(C2, `<label id="me">${me ? `<img class="pic" src="${blob(B.me)}" alt="You">` : `<span class="ph"><svg viewBox="-60 -60 120 120" aria-hidden="true"><circle r="50" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><circle cx="-17" cy="-8" r="5" fill="var(--ink)"/><circle cx="17" cy="-8" r="5" fill="var(--ink)"/><path d="M-19 12q19 20 38 0" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/></svg><b>${assets ? 'Add a happy photo of you' : 'Your photo goes here'}</b></span>`}${assets ? '<input type="file" id="mephoto" accept="image/png,image/jpeg,image/webp" data-c="mephoto" class="sr">' : ''}</label>`)}</div></div>
 <div class="two" style="margin-top:28px"><section class="p"><h2>The why underneath</h2><p class="dim" style="margin:6px 0 4px">Three questions before you add more pictures.</p>${Q.map(([k, q]) => `<label for="bd-${k}" style="display:block;margin-top:14px"><b>${q}</b></label><textarea id="bd-${k}" rows="2" data-c="bd" data-k="${k}">${esc(B[k] || '')}</textarea>`).join('')}</section>
 <section class="p" style="background:var(--tint)"><h2>What ties it all together?</h2><label for="bd-line" style="display:block;margin:10px 0 6px">One sentence. It appears at the top of your board.</label><textarea id="bd-line" rows="2" data-c="bd" data-k="line" maxlength="160" placeholder="The year I…">${esc(B.line || '')}</textarea><h3 style="margin:22px 0 8px">Make each picture count</h3><ol style="margin:0;padding-left:20px"><li>Write the wish before you look for a picture.</li><li>Be exact. Not "travel more", but the place, the month and who is with you.</li><li>Choose a picture as close to your real life as you can.</li><li>Write the why on the back.</li><li>Look at it every day. One picture also shows on Today.</li></ol></section></div>`;
@@ -1144,7 +1133,7 @@ const JT = [
   ['save', 'Saving for'],
   ['year', 'My year'],
 ];
-const little = () => set().little || LITTLE,
+const little = () => set().little || [],
   moods = ['Low', 'Meh', 'Okay', 'Good', 'Great'];
 const face = (i) =>
   `<svg viewBox="-22 -22 44 44" aria-hidden="true"><circle r="19" fill="var(--tint)" stroke="var(--ink)" stroke-width="1.6"/><g stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M-7-5v.1M7-5v.1M-8 ${[9, 8, 7, 5, 4][i]}q8 ${[-7, -3, 0, 6, 11][i]} 16 0"/></g></svg>`;
@@ -1235,7 +1224,7 @@ function jp0(t) {
   if (t === 'today')
     return [
       `<div class="sec"><p class="hand">dear me,</p><div class="row"><button data-a="jday" data-v="-1" aria-label="Day before">‹</button><span>${nice(jd, { weekday: 'short', day: 'numeric', month: 'short' })}</span><button data-a="jday" data-v="1" aria-label="Day after" ${jd >= today() ? 'disabled style="opacity:.35"' : ''}>›</button></div></div><div class="moods">${moods.map((m, i) => `<button data-a="mood" data-v="${i}" aria-pressed="${d.mood === i}">${face(i)}${m}</button>`).join('')}</div><textarea id="jw" class="lined" rows="10" style="margin-top:16px" data-c="jf" data-k="j" aria-label="Journal" placeholder="Today I…">${esc(d.j || '')}</textarea><div class="torn"><label for="jg"><b>One good bit</b></label><textarea id="jg" rows="1" data-c="jf" data-k="good" placeholder="Small counts">${esc(d.good || '')}</textarea><label for="jl"><b>One thing to put down</b></label><textarea id="jl" rows="1" data-c="jf" data-k="let" placeholder="Not carrying this to bed">${esc(d.let || '')}</textarea></div>`,
-      `<div class="sec"><p class="hand">little things for me</p><button class="bare sm" data-a="words">Change the words</button></div>${bouquet(n, n >= L.length)}<p style="text-align:center;margin:4px 0 16px" class="dim">${n === L.length ? 'A full bouquet. You looked after yourself today.' : n ? `${n} of ${L.length} flowers in.` : 'Do one little thing and a flower drops in.'}</p><div class="little">${L.map((x) => `<button data-a="lt" data-v="${esc(x.id)}" aria-pressed="${!!d.lt?.[x.id]}">${esc(x.t)}</button>`).join('')}</div>`,
+      `<div class="sec"><p class="hand">little things for me</p><button class="bare sm" data-a="words">${L.length ? 'Change the words' : 'Add little things'}</button></div>${bouquet(n, L.length && n >= L.length)}<p style="text-align:center;margin:4px 0 16px" class="dim">${!L.length ? 'Name up to six little things. Each one you do drops a flower in.' : n === L.length ? 'A full bouquet. You looked after yourself today.' : n ? `${n} of ${L.length} flowers in.` : 'Do one little thing and a flower drops in.'}</p><div class="little">${L.map((x) => `<button data-a="lt" data-v="${esc(x.id)}" aria-pressed="${!!d.lt?.[x.id]}">${esc(x.t)}</button>`).join('')}</div>`,
     ];
   if (t === 'sleep') {
     const W = [...Array(7)].map((_, i) => add(jd, i - 6)).filter((k) => k >= Y0),
@@ -1283,7 +1272,7 @@ function jp0(t) {
       g = f.goal || 0,
       p = g ? Math.max(0, Math.min(1, tot / g)) : 0;
     return [
-      `<p class="hand">saving for</p><textarea id="fdt" class="ttl" rows="1" data-c="fund" data-k="t" aria-label="Saving for" placeholder="My first trip of 2027">${esc(f.t || '')}</textarea><div class="big" style="position:relative;--sb:#e2d3b8">${['grayscale(1) opacity(.35)', 'none'].map((f, i) => `<span class="pic sc" style="--sb:${i ? '#c9b08a' : '#e6ddd0'};position:absolute;inset:0;${i ? `clip-path:inset(${100 - p * 100}% 0 0 0);transition:clip-path 1s` : ''}"><img src="img/suitcase.webp" alt="" style="filter:${f}"></span>`).join('')}</div><p style="font:600 24px var(--disp)">${rupee(tot)}${g ? ' of ' + rupee(g) : ''}</p><p class="dim">${g ? (p >= 1 ? 'You did it. Go book it.' : 'The picture fills with colour as you save.') : 'Set an amount and the picture starts to fill.'}</p><label class="row" for="fdg" style="margin-top:14px">I need <input id="fdg" type="number" min="0" step="100" value="${g || ''}" data-c="fgoal" style="width:140px"></label>`,
+      `<p class="hand">saving for</p><textarea id="fdt" class="ttl" rows="1" data-c="fund" data-k="t" aria-label="Saving for" placeholder="My first trip of 2027">${esc(f.t || '')}</textarea><div class="big">${hasPic(f) ? ['grayscale(1) opacity(.35)', 'none'].map((q, i) => `<span style="position:absolute;inset:0;${i ? `clip-path:inset(${100 - p * 100}% 0 0 0);transition:clip-path 1s` : ''}"><img class="pic" src="${blob(f.pic)}" alt="" style="filter:${q}"></span>`).join('') : slot(assets ? '' : 'Your image')}${addImg('fund', hasPic(f))}</div><p style="font:600 24px var(--disp)">${rupee(tot)}${g ? ' of ' + rupee(g) : ''}</p><p class="dim">${g ? (p >= 1 ? 'You did it. Go book it.' : 'The picture fills with colour as you save.') : 'Set an amount and the picture starts to fill.'}</p><label class="row" for="fdg" style="margin-top:14px">I need <input id="fdg" type="number" min="0" step="100" value="${g || ''}" data-c="fgoal" style="width:140px"></label>`,
       `<h2>In and out</h2><form data-f="fund" class="row" style="margin:14px 0"><input id="fda" name="a" type="number" min="1" step="1" placeholder="Amount" aria-label="Amount" required style="flex:1 1 90px"><input id="fdw" name="t" placeholder="From or for what" aria-label="From or for what" required maxlength="60" style="flex:2 1 140px"><button name="k" value="in" class="main">Saved it</button><button name="k" value="out">Spent it</button></form>${
         lg
           .slice(-12)
@@ -1350,12 +1339,6 @@ const STK = {
     'Lotus',
     G(
       '<path fill="var(--tan)" d="M24 40Q4 38 4 22q12 0 20 18Q32 22 44 22q0 16-20 18z"/><path fill="var(--tint2)" d="M24 40Q8 26 14 12q9 6 10 28 1-22 10-28 6 14-10 28z"/><path d="M24 40Q14 22 24 5q10 17 0 35z"/>',
-    ),
-  ],
-  trishul: [
-    'Trishul',
-    G(
-      '<path d="M22.5 20h3v25h-3z" fill="var(--brown)"/><path fill="var(--tint2)" d="M24 2l4 9-2 11h-4l-2-11zM9 7q3 3 3 8 1 7 12 7t12-7q0-5 3-8 3 6 1 11-3 8-16 8T8 18Q6 13 9 7z"/>',
     ),
   ],
   chai: [
@@ -1447,7 +1430,7 @@ const NM = {
     leaf: 'Olive branch',
     chai: 'Chai',
     diya: 'Diya',
-    trishul: 'Trishul',
+
     guitar: 'Guitar',
     gloves: 'Boxing gloves',
     glove: 'Boxing gloves',
@@ -1508,7 +1491,6 @@ function vJournal() {
     'sprig',
     'chai',
     'diya',
-    'trishul',
     'guitar',
     'gloves',
     'kettle',

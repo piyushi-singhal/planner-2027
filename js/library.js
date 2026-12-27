@@ -7,7 +7,7 @@ const SIDE = [
     "I can't take this on right now, and I'd rather tell you than do it badly.",
   ],
   ['A long call', "I've got 10 minutes now, or a proper call on {day}. Which is better?"],
-  ['Someone pushes', "I know, I'll miss it too. My exams come first until they're done."],
+  ['Someone pushes', "I know, I'll miss it too. This week I need to finish something."],
 ];
 const TOPICS = [
   [

@@ -302,14 +302,12 @@ async function wheelOut(b) {
       ...o,
       delay: 120,
     });
-    await d
-      .querySelector('#obg')
-      .animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 360,
-        delay: 200,
-        fill: 'forwards',
-        easing: 'ease-in',
-      }).finished;
+    await d.querySelector('#obg').animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 360,
+      delay: 200,
+      fill: 'forwards',
+      easing: 'ease-in',
+    }).finished;
   }
   d.close();
   d._b = 0;
@@ -357,7 +355,7 @@ async function open27() {
     words = [
       ...new Set([...goals().flatMap((g) => g.ms.map((m) => m.t)), ...habits().map((h) => h.t), ...DRIFT]),
     ]
-      .filter((t) => t.length < 30)
+      .filter((t) => t && t.length < 30)
       .slice(0, 44),
     fs = clamp(W / 52, 17, 26);
   const SP = words

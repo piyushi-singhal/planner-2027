@@ -94,7 +94,8 @@ addEventListener('focusout', () =>
 );
 /* photos stay in this browser (IndexedDB) */
 const PIC = {},
-  blob = (id) => PIC[id] || '/_blob/' + id;
+  EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+  blob = (id) => PIC[id] || (id.startsWith('photo-') ? EMPTY : '/_blob/' + id);
 function localPhotos() {
   try {
     const q = indexedDB.open('planner-photos', 1);
@@ -122,7 +123,7 @@ function localPhotos() {
               t.onerror = no;
             }),
         };
-        if (view !== 'today') soft();
+        soft();
       };
     };
   } catch {}
@@ -174,73 +175,51 @@ addEventListener('visibilitychange', () => {
 /* ---------- derived ---------- */
 const goals = () =>
   [
-    ...GOALS.map((g) => ({ ...g, ...doc('goal-' + g.id) })),
     ...Object.keys(D)
       .filter((k) => k.startsWith('goal-') && D[k].own)
       .sort()
       .map((k) => D[k]),
-  ].filter((g) => !g.gone);
+  ]
+    .filter((g) => !g.gone)
+    .sort((x, y) => (x.o ?? 1e9) - (y.o ?? 1e9));
+const skills = () =>
+  Object.keys(D)
+    .filter((k) => k.startsWith('skill-') && D[k].own && !D[k].gone)
+    .sort()
+    .map((k, i) => ({ ...D[k], id: k.slice(6), i }));
 const goal = (id) => goals().find((g) => g.id === id),
   pct = (g) => (g.ms.length ? Math.round((100 * g.ms.filter((x) => x.done).length) / g.ms.length) : 0);
 const bigs = () =>
   goals()
-    .flatMap((g) => g.ms.filter((x) => x.big).map((x) => ({ ...x, g: g.id })))
+    .flatMap((g) => g.ms.filter((x) => x.t && x.d).map((x) => ({ ...x, g: g.id })))
     .sort((x, y) => (x.d < y.d ? -1 : 1));
 const dayN = (k) => Math.abs(diff('2026-12-01', k)),
   at = (arr, n) => arr[n % arr.length],
   day = (k) => doc('day-' + k),
   set = () => doc('settings');
-const mk = (g, x, i = 0) => ({ g: g.id, t: x.t, m: x.m, s: x.s || x.t, i });
+/* main tasks come from the small actions of each goal. The goal with the nearest step goes first */
 function pool(k, slot) {
-  const n = dayN(k),
-    G = goals(),
-    get = (id) => G.find((g) => g.id === id),
-    live = (g, id) => g && g.ms.some((x) => x.id === id && !x.done && x.d >= k);
-  const all = (ids) =>
-    ids
-      .map(get)
-      .filter(Boolean)
-      .flatMap((g) => g.acts.map((x) => mk(g, x)));
-  if (slot === 0) {
-    const t = get('tests'),
-      e = t?.ms.filter((x) => x.big && !x.done && x.d >= k).sort((x, y) => (x.d < y.d ? -1 : 1))[0];
-    if (e) {
-      if (e.d === k)
-        return [
-          mk(t, a(e.t + ' today. ID packed, leave early, breathe', 180, e.t + ' today. You are ready')),
-        ];
-      return (EXAM[e.id] || [a('Prepare for ' + e.t, 75, 'Ten minutes on ' + e.t)]).map((x) => mk(t, x));
-    }
-    return k <= PLAN.slot0Until ? all(['masters']) : all(['college', 'masters']);
-  }
-  if (slot === 1) {
-    const er = live(get('masters'), PLAN.grant),
-      pa = live(get('paper'), 'sub');
-    if (er && n % 2)
-      return [
-        mk(get('masters'), a('Finish one part of the scholarship form', 60, 'Check what is still missing')),
-        ...all(['masters']),
-      ];
-    if (pa) return all(['paper']);
-    return all(['college', ...G.filter((g) => g.own).map((g) => g.id)]);
-  }
-  const w = dt(k).getDay();
-  if (w === 0) return all(['shiva', 'art']);
-  if (w === 2 || w === 4) return all(k >= PLAN.tripFrom && k <= PLAN.tripTo ? ['art', 'travel'] : ['art']);
-  return all(['body']);
+  const next = (g) => g.ms.filter((x) => !x.done && x.d >= k).reduce((m, x) => (x.d < m ? x.d : m), '9999'),
+    L = goals()
+      .map((g) => ({ g, acts: g.acts.filter((x) => x.t) }))
+      .filter((x) => x.acts.length)
+      .sort((x, y) => (next(x.g) < next(y.g) ? -1 : 1));
+  if (!L.length || (slot && L.reduce((n, x) => n + x.acts.length, 0) <= slot)) return [];
+  const from = L.length > slot ? [L[slot]] : L;
+  return from.flatMap(({ g, acts }) => acts.map((x) => ({ g: g.id, t: x.t, m: x.m, s: x.s || x.t })));
 }
 function tops(k) {
-  const d = day(k);
-  if (d.top) return d.top;
-  return [0, 1, 2].map((s) => {
+  const auto = (s) => {
     const p = pool(k, s);
     return p.length
-      ? { ...at(p, Math.floor(dayN(k) / (s === 2 ? 1 : 1)) + s), i: dayN(k) + s, k: 't' + s }
-      : { g: '', t: 'Pick something that matters', m: 30, s: 'Pick one small thing', i: 0, k: 't' + s };
-  });
+      ? { ...at(p, dayN(k) + s), i: dayN(k) + s, k: 't' + s }
+      : { g: '', t: '', m: 30, s: '', i: 0, k: 't' + s };
+  };
+  const saved = day(k).top;
+  return [0, 1, 2].map((s) => (saved?.[s]?.t ? saved[s] : auto(s)));
 }
 const low = (k) => (day(k).energy ?? 70) < 40,
-  usual = () => set().tl || TL,
+  usual = () => set().tl || DAY,
   blocks = (k) => day(k).tl || usual();
 const len = (b, k) => {
   const t = b.slot != null ? tops(k)[b.slot] : null,
@@ -272,11 +251,11 @@ const score = (k) => {
     Object.values(d.lt || {}).filter(Boolean).length +
     (d.j || d.good ? 1 : 0) +
     (d.mem?.length ? 1 : 0) +
-    SK.filter((s) => (doc('skill-' + s[0]).log || []).some((l) => l.d === k)).length +
+    skills().filter((s) => (s.log || []).some((l) => l.d === k)).length +
     Object.keys(D).filter((i) => i.startsWith('topic-') && D[i].done === k).length
   );
 };
-const habits = () => set().hab || HABITS,
+const habits = () => set().hab || [],
   hash = (s) => {
     let h = 2166136261;
     for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
